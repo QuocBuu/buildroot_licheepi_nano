@@ -17,10 +17,12 @@ source "${CONFIG_FILE}"
 TOTAL_STEPS=9
 CURRENT_STEP=0
 BUILD_LOG=""
-CURRENT_STEP_NAME="Initializing"
+CURRENT_STEP_NAME=""
+STEP_START_TS="$(date +%s)"
 HEADER_ACTIVE=0
-HEADER_LINES=4
+HEADER_LINES=5
 TERMINAL_LINES=0
+HEADER_TIMER_PID=""
 
 if [[ -t 1 ]]; then
     C_RESET=$'\033[0m'
@@ -41,6 +43,10 @@ else
 fi
 
 cleanup_terminal() {
+    if [[ -n "${HEADER_TIMER_PID}" ]]; then
+        kill "${HEADER_TIMER_PID}" 2>/dev/null || true
+        wait "${HEADER_TIMER_PID}" 2>/dev/null || true
+    fi
     if [[ "${HEADER_ACTIVE}" == "1" ]]; then
         printf '\033[r%s' "${C_RESET}"
         tput cnorm 2>/dev/null || true
@@ -57,13 +63,19 @@ enable_sticky_header() {
         printf '\033[2J\033[H'
         printf '\033[%d;%dr' "$((HEADER_LINES + 1))" "${TERMINAL_LINES}"
         tput civis 2>/dev/null || true
-        render_header
         printf '\033[%d;1H' "$((HEADER_LINES + 1))"
     fi
 }
 
 render_header() {
     [[ "${HEADER_ACTIVE}" == "1" ]] || return 0
+    (( CURRENT_STEP > 0 )) || return 0
+
+    local now elapsed_total elapsed_minutes elapsed_seconds
+    now="$(date +%s)"
+    elapsed_total=$((now - STEP_START_TS))
+    elapsed_minutes=$((elapsed_total / 60))
+    elapsed_seconds=$((elapsed_total % 60))
 
     printf '\033[s'
     printf '\033[1;1H\033[2K%sLichee Pi Nano Buildroot%s\n' "${C_CYAN}${C_BOLD}" "${C_RESET}"
@@ -71,11 +83,30 @@ render_header() {
         "${C_BLUE}" "${C_RESET}" \
         "${C_BLUE}${C_BOLD}" "${CURRENT_STEP}" "${TOTAL_STEPS}" "${C_RESET}" \
         "${C_CYAN}" "${CURRENT_STEP_NAME}" "${C_RESET}"
-    printf '\033[3;1H\033[2K%sPanel:%s %s    %sOutput:%s %s\n' \
+    printf '\033[3;1H\033[2K%sPanel:%s %s    %sRuntime:%s %02d:%02d\n' \
         "${C_BLUE}" "${C_RESET}" "${LCD_PANEL}" \
+        "${C_BLUE}" "${C_RESET}" "${elapsed_minutes}" "${elapsed_seconds}"
+    printf '\033[4;1H\033[2K%sOutput:%s %s\n' \
         "${C_BLUE}" "${C_RESET}" "${BUILDROOT_OUT_DIR}"
-    printf '\033[4;1H\033[2K%s%s%s\n' "${C_BLUE}" "------------------------------------------------------------------------" "${C_RESET}"
+    printf '\033[5;1H\033[2K%s%s%s\n' "${C_BLUE}" "------------------------------------------------------------------------" "${C_RESET}"
     printf '\033[u'
+}
+
+start_header_timer() {
+    [[ "${HEADER_ACTIVE}" == "1" ]] || return 0
+
+    if [[ -n "${HEADER_TIMER_PID}" ]]; then
+        kill "${HEADER_TIMER_PID}" 2>/dev/null || true
+        wait "${HEADER_TIMER_PID}" 2>/dev/null || true
+    fi
+
+    (
+        while true; do
+            sleep 1
+            render_header
+        done
+    ) &
+    HEADER_TIMER_PID="$!"
 }
 
 generate_custom_dts() {
@@ -95,7 +126,9 @@ generate_custom_dts() {
 step() {
     CURRENT_STEP=$((CURRENT_STEP + 1))
     CURRENT_STEP_NAME="$1"
+    STEP_START_TS="$(date +%s)"
     render_header
+    start_header_timer
     printf '\n%s[%d/%d]%s %s%s%s\n' \
         "${C_BLUE}${C_BOLD}" "${CURRENT_STEP}" "${TOTAL_STEPS}" "${C_RESET}" \
         "${C_CYAN}" "$1" "${C_RESET}"
