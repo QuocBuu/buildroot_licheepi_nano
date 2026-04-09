@@ -1,0 +1,56 @@
+From 9d7f0f9276cf26ea7b9a1e6eac93f0e50d7a96fd Mon Sep 17 00:00:00 2001
+From: Codex <codex@openai.com>
+Date: Thu, 9 Apr 2026 01:15:00 +0700
+Subject: [PATCH] pylibfdt: normalize version for modern setuptools
+
+Newer setuptools validates package versions with PEP 440 rules. The
+F1C100S U-Boot tree passes VERSION as "u-boot-2021.01", which is
+rejected while building pylibfdt as a host tool.
+
+Normalize the version into a numeric form before handing it to
+setuptools.
+
+Signed-off-by: Codex <codex@openai.com>
+---
+ scripts/dtc/pylibfdt/setup.py | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+--- a/scripts/dtc/pylibfdt/setup.py
++++ b/scripts/dtc/pylibfdt/setup.py
+@@ -22,6 +22,14 @@
+ import os
+ import re
+ import sys
++
++def NormalizeVersion(version):
++    version = re.sub(r'^u-boot-', '', version or '')
++    version = re.sub(r'[^0-9.]', '.', version).strip('.')
++    if not version:
++        return '0.0.0'
++    return version if version.count('.') != 1 else version + '.0'
++
+ 
+ # Decodes a Makefile assignment line into key and value (and plus for +=)
+ RE_KEY_VALUE = re.compile('(?P<key>\w+) *(?P<plus>[+])?= *(?P<value>.*)$')
+@@ -81,8 +89,9 @@
+     basedir = os.path.dirname(os.path.dirname(os.path.abspath(sys.argv[0])))
+     swig_opts = ['-I%s' % basedir]
+     makevars = ParseMakefile(os.path.join(basedir, 'Makefile'))
+-    version = '%s.%s.%s' % (makevars['VERSION'], makevars['PATCHLEVEL'],
+-                            makevars['SUBLEVEL'])
++    version = NormalizeVersion('%s.%s.%s' % (makevars['VERSION'],
++                                             makevars['PATCHLEVEL'],
++                                             makevars['SUBLEVEL']))
+     makevars = ParseMakefile(os.path.join(basedir, 'libfdt', 'Makefile.libfdt'))
+     files = makevars['LIBFDT_SRCS'].split()
+     files = [os.path.join(basedir, 'libfdt', fname) for fname in files]
+@@ -97,6 +106,7 @@
+ cflags = os.environ.get('CPPFLAGS', '').split()
+ objdir = os.environ.get('OBJDIR')
+ version = os.environ.get('VERSION')
++version = NormalizeVersion(version) if version else version
+ swig_opts = os.environ.get('SWIG_OPTS', '').split()
+ 
+ # If we were called directly rather than through our Makefile (which is often
+-- 
+2.43.0

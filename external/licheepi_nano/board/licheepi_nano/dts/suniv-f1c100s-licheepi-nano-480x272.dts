@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR X11)
+// 40-pin RGB LCD profile for 480x272 panels using qiaodian,qd43003c0-40.
+// Based on unframework/licheepi-nano-buildroot and original Lichee Pi Nano documentation.
+
+/dts-v1/;
+#include "suniv-f1c100s-licheepi-nano.dts"
+
+/ {
+	model = "Lichee Pi Nano (Custom 40-pin LCD 480x272)";
+};
+
+&panel {
+	compatible = "qiaodian,qd43003c0-40", "simple-panel";
+};

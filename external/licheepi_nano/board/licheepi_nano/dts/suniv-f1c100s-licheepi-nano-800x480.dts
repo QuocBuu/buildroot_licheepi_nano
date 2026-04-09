@@ -1,0 +1,10 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR X11)
+// Default 40-pin RGB LCD profile for Lichee Pi Nano.
+// Based on unframework/licheepi-nano-buildroot and the original Lichee Pi DTS expectations.
+
+/dts-v1/;
+#include "suniv-f1c100s-licheepi-nano.dts"
+
+/ {
+	model = "Lichee Pi Nano (Custom 40-pin LCD 800x480)";
+};

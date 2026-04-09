@@ -1,0 +1,19 @@
+# Generated source checkout
+sources/
+
+# Build output
+build/
+
+# Generated logs, images, and packaged releases
+output/
+
+# Local environment noise
+.codex
+.codex/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Generated DTS file created by the build script
+external/licheepi_nano/board/licheepi_nano/suniv-f1c100s-licheepi-nano-custom.dts
