@@ -1,21 +1,18 @@
 SHELL := /usr/bin/env bash
 
-PROJECT_ROOT := $(CURDIR)
-BUILD_SCRIPT := $(PROJECT_ROOT)/scripts/build.sh
-CONFIG_FILE := $(PROJECT_ROOT)/configs/build.env
-DEFAULT_IMAGE_GLOB ?= *.img
-SD_DEVICE ?= /dev/sdX
-SD_BS ?= 4M
+include config.mk
 
-ifeq ($(shell test -t 1; echo $$?),0)
-COLOR_RESET := \033[0m
-COLOR_BOLD := \033[1m
-COLOR_BLUE := \033[1;34m
-COLOR_CYAN := \033[1;36m
-COLOR_GREEN := \033[1;32m
-COLOR_YELLOW := \033[1;33m
-COLOR_RED := \033[1;31m
-else
+ESC := $(shell printf '\033')
+
+ifeq ($(FORCE_COLOR),1)
+COLOR_RESET := $(ESC)[0m
+COLOR_BOLD := $(ESC)[1m
+COLOR_BLUE := $(ESC)[1;34m
+COLOR_CYAN := $(ESC)[1;36m
+COLOR_GREEN := $(ESC)[1;32m
+COLOR_YELLOW := $(ESC)[1;33m
+COLOR_RED := $(ESC)[1;31m
+else ifeq ($(NO_COLOR),1)
 COLOR_RESET :=
 COLOR_BOLD :=
 COLOR_BLUE :=
@@ -23,25 +20,49 @@ COLOR_CYAN :=
 COLOR_GREEN :=
 COLOR_YELLOW :=
 COLOR_RED :=
+else ifeq ($(TERM),dumb)
+COLOR_RESET :=
+COLOR_BOLD :=
+COLOR_BLUE :=
+COLOR_CYAN :=
+COLOR_GREEN :=
+COLOR_YELLOW :=
+COLOR_RED :=
+else
+COLOR_RESET := $(ESC)[0m
+COLOR_BOLD := $(ESC)[1m
+COLOR_BLUE := $(ESC)[1;34m
+COLOR_CYAN := $(ESC)[1;36m
+COLOR_GREEN := $(ESC)[1;32m
+COLOR_YELLOW := $(ESC)[1;33m
+COLOR_RED := $(ESC)[1;31m
 endif
 
 .PHONY: help check build continue rebuild clean distclean package list-images sdimg
 
 help:
 	@printf "$(COLOR_CYAN)$(COLOR_BOLD)Available targets:$(COLOR_RESET)\n"
-	@printf "  $(COLOR_GREEN)make check$(COLOR_RESET)        - Kiem tra tool, config va tinh trang workspace\n"
-	@printf "  $(COLOR_GREEN)make build$(COLOR_RESET)        - Build tiep tren thu muc build hien tai\n"
-	@printf "  $(COLOR_GREEN)make continue$(COLOR_RESET)     - Alias cua make build\n"
-	@printf "  $(COLOR_GREEN)make rebuild$(COLOR_RESET)      - Xoa build output va build lai toan bo\n"
-	@printf "  $(COLOR_GREEN)make clean$(COLOR_RESET)        - Xoa build output, giu source\n"
-	@printf "  $(COLOR_GREEN)make distclean$(COLOR_RESET)    - Xoa build output, release package va image da dong goi\n"
-	@printf "  $(COLOR_GREEN)make package$(COLOR_RESET)      - Dong goi image da build kem thong tin ngay gio build\n"
-	@printf "  $(COLOR_GREEN)make list-images$(COLOR_RESET)  - Liet ke image hien co trong output/images\n"
-	@printf "  $(COLOR_GREEN)make sdimg$(COLOR_RESET)        - Ghi image vao the SD theo bien SD_DEVICE\n"
+	@printf "  $(COLOR_GREEN)make check$(COLOR_RESET)        - Verify tools, config, and workspace status\n"
+	@printf "  $(COLOR_GREEN)make build$(COLOR_RESET)        - Continue building with the current build directory\n"
+	@printf "  $(COLOR_GREEN)make continue$(COLOR_RESET)     - Alias for make build\n"
+	@printf "  $(COLOR_GREEN)make rebuild$(COLOR_RESET)      - Remove build output and rebuild everything\n"
+	@printf "  $(COLOR_GREEN)make clean$(COLOR_RESET)        - Remove build output and keep sources\n"
+	@printf "  $(COLOR_GREEN)make distclean$(COLOR_RESET)    - Remove build output, releases, and packaged images\n"
+	@printf "  $(COLOR_GREEN)make package$(COLOR_RESET)      - Package built images with timestamp and metadata\n"
+	@printf "  $(COLOR_GREEN)make list-images$(COLOR_RESET)  - List generated images in output/images\n"
+	@printf "  $(COLOR_GREEN)make sdimg$(COLOR_RESET)        - Write an image to the SD card defined by SD_DEVICE\n"
 	@printf "\n"
-	@printf "$(COLOR_CYAN)$(COLOR_BOLD)Config trong Makefile:$(COLOR_RESET)\n"
-	@printf "  $(COLOR_BLUE)SD_DEVICE$(COLOR_RESET)=%s\n" "$(SD_DEVICE)"
-	@printf "  $(COLOR_BLUE)DEFAULT_IMAGE_GLOB$(COLOR_RESET)=%s\n" "$(DEFAULT_IMAGE_GLOB)"
+	@printf "$(COLOR_CYAN)$(COLOR_BOLD)Config Groups:$(COLOR_RESET)\n"
+	@printf "  $(COLOR_BLUE)Project files$(COLOR_RESET)\n"
+	@printf "    BUILD_SCRIPT=%s\n" "$(BUILD_SCRIPT)"
+	@printf "    CONFIG_FILE=%s\n" "$(CONFIG_FILE)"
+	@printf "  $(COLOR_BLUE)Image selection$(COLOR_RESET)\n"
+	@printf "    SD_SOURCE=%s\n" "$(SD_SOURCE)"
+	@printf "    SD_IMAGE_PATH=%s\n" "$(SD_IMAGE_PATH)"
+	@printf "    DEFAULT_IMAGE_GLOB=%s\n" "$(DEFAULT_IMAGE_GLOB)"
+	@printf "  $(COLOR_BLUE)SD write settings$(COLOR_RESET)\n"
+	@printf "    SD_DEVICE=%s\n" "$(SD_DEVICE)"
+	@printf "    SD_BS=%s\n" "$(SD_BS)"
 
 check:
 	@set -euo pipefail; \
@@ -63,7 +84,7 @@ check:
 	printf "$(COLOR_BLUE)Images dir$(COLOR_RESET)      : %s\n" "$$IMAGES_DIR"; \
 	printf "$(COLOR_BLUE)Release dir$(COLOR_RESET)     : %s\n" "$$OUTPUT_DIR/releases"; \
 	if [[ "$(SD_DEVICE)" == "/dev/sdX" ]]; then \
-		printf "$(COLOR_YELLOW)SD device$(COLOR_RESET)       : %s (placeholder, hay doi truoc khi make sdimg)\n" "$(SD_DEVICE)"; \
+		printf "$(COLOR_YELLOW)SD device$(COLOR_RESET)       : %s (placeholder, update it before running make sdimg)\n" "$(SD_DEVICE)"; \
 	else \
 		printf "$(COLOR_BLUE)SD device$(COLOR_RESET)       : %s\n" "$(SD_DEVICE)"; \
 	fi
@@ -106,7 +127,7 @@ package: check
 	sha_file="$$release_dir/SHA256SUMS"; \
 	mkdir -p "$$release_dir"; \
 	if ! find "$$IMAGES_DIR" -maxdepth 1 -type f | grep -q .; then \
-		printf "$(COLOR_RED)No built images found in$(COLOR_RESET) %s. Hay chay 'make build' truoc.\n" "$$IMAGES_DIR" >&2; \
+		printf "$(COLOR_RED)No built images found in$(COLOR_RESET) %s. Run 'make build' first.\n" "$$IMAGES_DIR" >&2; \
 		exit 1; \
 	fi; \
 	rsync -a "$$IMAGES_DIR/" "$$release_dir/"; \
@@ -136,18 +157,55 @@ sdimg: check
 	@set -euo pipefail; \
 	source "$(CONFIG_FILE)"; \
 	if [[ "$(SD_DEVICE)" == "/dev/sdX" ]]; then \
-		printf "$(COLOR_RED)SD_DEVICE van dang la placeholder.$(COLOR_RESET) Hay sua trong Makefile hoac goi: make sdimg SD_DEVICE=/dev/sdb\n" >&2; \
+		printf "$(COLOR_RED)SD_DEVICE is still set to the placeholder.$(COLOR_RESET) Update it in the Makefile or run: make sdimg SD_DEVICE=/dev/sdb\n" >&2; \
 		exit 1; \
 	fi; \
 	if [[ ! -b "$(SD_DEVICE)" ]]; then \
-		printf "$(COLOR_RED)SD device khong ton tai hoac khong phai block device:$(COLOR_RESET) %s\n" "$(SD_DEVICE)" >&2; \
+		printf "$(COLOR_RED)SD device does not exist or is not a block device:$(COLOR_RESET) %s\n" "$(SD_DEVICE)" >&2; \
 		exit 1; \
 	fi; \
-	image_path="$$(find "$$IMAGES_DIR" -maxdepth 1 -type f -name "$(DEFAULT_IMAGE_GLOB)" | sort | tail -n 1)"; \
-	if [[ -z "$$image_path" ]]; then \
-		printf "$(COLOR_RED)Khong tim thay image phu hop voi pattern$(COLOR_RESET) %s trong %s\n" "$(DEFAULT_IMAGE_GLOB)" "$$IMAGES_DIR" >&2; \
+	release_root="$$OUTPUT_DIR/releases"; \
+	release_dir=""; \
+	image_path=""; \
+	case "$(SD_SOURCE)" in \
+		latest) \
+			release_dir="$$(find "$$release_root" -mindepth 1 -maxdepth 1 -type d -name 'licheepi-nano-*' | sort | tail -n 1)"; \
+			if [[ -n "$$release_dir" && -f "$$release_dir/sdcard.img" ]]; then \
+				image_path="$$release_dir/sdcard.img"; \
+			else \
+				image_path="$$(find "$$IMAGES_DIR" -maxdepth 1 -type f -name "$(DEFAULT_IMAGE_GLOB)" | sort | tail -n 1)"; \
+			fi; \
+			;; \
+		path) \
+			if [[ -z "$(SD_IMAGE_PATH)" ]]; then \
+				printf "$(COLOR_RED)SD_SOURCE=path was selected but SD_IMAGE_PATH is empty.$(COLOR_RESET) Example: make sdimg SD_SOURCE=path SD_IMAGE_PATH=/path/to/sdcard.img SD_DEVICE=/dev/sdb\n" >&2; \
+				exit 1; \
+			fi; \
+			if [[ -d "$(SD_IMAGE_PATH)" ]]; then \
+				release_dir="$(SD_IMAGE_PATH)"; \
+				image_path="$$release_dir/sdcard.img"; \
+			else \
+				image_path="$(SD_IMAGE_PATH)"; \
+				release_dir="$$(dirname "$$image_path")"; \
+			fi; \
+			if [[ ! -f "$$image_path" ]]; then \
+				printf "$(COLOR_RED)Specified SD image path is invalid:$(COLOR_RESET) %s\n" "$(SD_IMAGE_PATH)" >&2; \
+				exit 1; \
+			fi; \
+			;; \
+		*) \
+			printf "$(COLOR_RED)Invalid SD_SOURCE:$(COLOR_RESET) %s (supported: latest, path)\n" "$(SD_SOURCE)" >&2; \
+			exit 1; \
+			;; \
+	esac; \
+	if [[ -z "$$image_path" || ! -f "$$image_path" ]]; then \
+		printf "$(COLOR_RED)No image was found to write to the SD card.$(COLOR_RESET) Run 'make package' first or use SD_SOURCE=path SD_IMAGE_PATH=/path/to/sdcard.img\n" >&2; \
 		exit 1; \
 	fi; \
+	if [[ -n "$$release_dir" ]]; then \
+		printf "$(COLOR_CYAN)Using release$(COLOR_RESET)   : %s\n" "$$release_dir"; \
+	fi; \
+	printf "$(COLOR_CYAN)Using source$(COLOR_RESET)    : %s\n" "$(SD_SOURCE)"; \
 	printf "$(COLOR_CYAN)Writing image$(COLOR_RESET)  : %s\n" "$$image_path"; \
 	printf "$(COLOR_CYAN)Target SD card$(COLOR_RESET) : %s\n" "$(SD_DEVICE)"; \
 	printf "$(COLOR_CYAN)Block size$(COLOR_RESET)     : %s\n" "$(SD_BS)"; \

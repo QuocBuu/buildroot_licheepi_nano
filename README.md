@@ -24,6 +24,7 @@ The project is organized so that source code, build output, and generated images
 
 ```text
 build_root_licheepi_nano/
+├── config.mk
 ├── configs/
 │   └── build.env
 ├── external/
@@ -39,6 +40,8 @@ The following directories are generated at runtime and are intentionally not mea
 - `sources/`
 - `build/`
 - `output/`
+
+`config.mk` contains the user-facing Makefile configuration, grouped by purpose.
 
 ## LCD Configuration
 
@@ -66,6 +69,12 @@ sudo apt update && sudo apt install -y bash git make rsync sed coreutils tar
 This covers the commands used by the build flow, including `cp`, `find`, `date`, `sha256sum`, `dd`, and `sync` from `coreutils`.
 
 ## Quick Start
+
+Adjust Makefile-side options in:
+
+```bash
+config.mk
+```
 
 Check the workspace:
 
@@ -109,6 +118,7 @@ make distclean
 make list-images
 make package
 make sdimg SD_DEVICE=/dev/sdX
+make sdimg SD_SOURCE=path SD_IMAGE_PATH=/path/to/sdcard.img SD_DEVICE=/dev/sdX
 ```
 
 ## Generated Artifacts
@@ -128,6 +138,7 @@ Typical outputs include:
 
 Only commit the project files needed to reproduce the build:
 
+- `config.mk`
 - `Makefile`
 - `README.md`
 - `configs/`
